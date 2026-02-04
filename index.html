@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Samsun Nüfus Analizi ve Simülasyonu</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --atakum: #f59e0b;
+            --atakum-light: #fbbf24;
+            --ilkadim: #3b82f6;
+            --ilkadim-light: #60a5fa;
+            --canik: #10b981;
+            --canik-light: #34d399;
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #334155;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border: #475569;
+            --accent: #8b5cf6;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-primary) 100%);
+            padding: 2rem;
+            text-align: center;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .header h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(135deg, #fff 0%, var(--atakum-light) 50%, var(--ilkadim-light) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .header p {
+            color: var(--text-secondary);
+            font-size: 1rem;
+        }
+
+        .header .badge {
+            display: inline-block;
+            background: var(--accent);
+            color: white;
+            padding: 0.3rem 0.8rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            margin-top: 0.5rem;
+        }
+
+        /* Controls */
+        .controls {
+            background: var(--bg-secondary);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 1.5rem;
+            flex-wrap: wrap;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .control-group label {
+            font-weight: 500;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .year-slider {
+            width: 250px;
+            height: 8px;
+            -webkit-appearance: none;
+            background: linear-gradient(90deg, var(--atakum), var(--ilkadim), var(--canik));
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .year-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 22px;
+            height: 22px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+            cursor: grab;
+        }
+
+        .year-display {
+            font-family: 'Playfair Display', serif;
+            font-size: 2rem;
+            font-weight: 700;
+            min-width: 70px;
+            color: var(--atakum-light);
+        }
+
+        .play-btn {
+            padding: 0.6rem 1.2rem;
+            background: linear-gradient(135deg, var(--atakum) 0%, var(--canik) 100%);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.9rem;
+        }
+
+        .play-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(245, 158, 11, 0.4);
+        }
+
+        /* Main Content */
+        .main-content {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
+
+        /* Summary Cards */
+        .summary-cards {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        @media (max-width: 1200px) {
+            .summary-cards { grid-template-columns: repeat(2, 1fr); }
+        }
+
+        @media (max-width: 600px) {
+            .summary-cards { grid-template-columns: 1fr; }
+        }
+
+        .summary-card {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 1.25rem;
+            border: 1px solid var(--border);
+            transition: transform 0.2s;
+        }
+
+        .summary-card:hover {
+            transform: translateY(-3px);
+        }
+
+        .summary-card.atakum { border-left: 4px solid var(--atakum); }
+        .summary-card.ilkadim { border-left: 4px solid var(--ilkadim); }
+        .summary-card.canik { border-left: 4px solid var(--canik); }
+        .summary-card.total { border-left: 4px solid var(--accent); }
+
+        .summary-card h3 {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+
+        .summary-card .value {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .summary-card.atakum .value { color: var(--atakum); }
+        .summary-card.ilkadim .value { color: var(--ilkadim); }
+        .summary-card.canik .value { color: var(--canik); }
+        .summary-card.total .value { color: var(--accent); }
+
+        .summary-card .change {
+            font-size: 0.8rem;
+            margin-top: 0.3rem;
+        }
+
+        .summary-card .change.positive { color: #22c55e; }
+        .summary-card .change.negative { color: #ef4444; }
+
+        /* Charts Grid */
+        .charts-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        @media (max-width: 1000px) {
+            .charts-grid { grid-template-columns: 1fr; }
+        }
+
+        .chart-card {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 1.5rem;
+            border: 1px solid var(--border);
+        }
+
+        .chart-card.full-width {
+            grid-column: 1 / -1;
+        }
+
+        .chart-card h3 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.1rem;
+            margin-bottom: 0.3rem;
+            color: var(--text-primary);
+        }
+
+        .chart-card .subtitle {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 1rem;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 280px;
+        }
+
+        .chart-container.tall {
+            height: 350px;
+        }
+
+        /* Analysis Sections */
+        .analysis-section {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--border);
+        }
+
+        .analysis-section h2 {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+        }
+
+        @media (max-width: 900px) {
+            .analysis-grid { grid-template-columns: 1fr; }
+        }
+
+        .analysis-item {
+            background: var(--bg-card);
+            border-radius: 8px;
+            padding: 1rem;
+        }
+
+        .analysis-item h4 {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+        }
+
+        .analysis-item .highlight {
+            font-size: 1.5rem;
+            font-weight: 700;
+            margin-bottom: 0.3rem;
+        }
+
+        .analysis-item p {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        /* Factors List */
+        .factors-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+
+        .factor-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.6rem;
+            background: var(--bg-card);
+            border-radius: 6px;
+        }
+
+        .factor-rank {
+            width: 24px;
+            height: 24px;
+            background: var(--accent);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .factor-name {
+            flex: 1;
+            font-size: 0.85rem;
+        }
+
+        .factor-score {
+            font-weight: 600;
+            color: var(--atakum);
+        }
+
+        .factor-bar {
+            width: 80px;
+            height: 6px;
+            background: var(--bg-primary);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .factor-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, var(--atakum), var(--atakum-light));
+            border-radius: 3px;
+        }
+
+        /* Projection Table */
+        .projection-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+
+        .projection-table th,
+        .projection-table td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .projection-table th {
+            background: var(--bg-card);
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+
+        .projection-table tr:hover {
+            background: var(--bg-card);
+        }
+
+        /* Insights */
+        .insights-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 1rem;
+        }
+
+        @media (max-width: 800px) {
+            .insights-grid { grid-template-columns: 1fr; }
+        }
+
+        .insight-card {
+            background: var(--bg-card);
+            border-radius: 8px;
+            padding: 1rem;
+            border-left: 3px solid var(--accent);
+        }
+
+        .insight-card h4 {
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .insight-card p {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            padding: 1.5rem;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            border-top: 1px solid var(--border);
+            margin-top: 2rem;
+        }
+
+        .footer a {
+            color: var(--ilkadim-light);
+            text-decoration: none;
+        }
+
+        /* Demographic Pills */
+        .demo-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 0.5rem;
+        }
+
+        .demo-pill {
+            background: var(--bg-primary);
+            padding: 0.3rem 0.6rem;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+       <p>Atakum, İlkadım ve Canik İlçelerinin Nüfus Dinamikleri ve Gelecek Projeksiyonu</p>
+        <span class="badge">TÜBİTAK 2204-A • R²=0.98 Polinom Regresyon</span>
+    </header>
+
+    <div class="controls">
+        <div class="control-group">
+            <label>Simülasyon Yılı:</label>
+            <input type="range" class="year-slider" id="yearSlider" min="2000" max="2049" value="2024">
+            <div class="year-display" id="yearDisplay">2024</div>
+        </div>
+        <button class="play-btn" id="playBtn">▶ Simülasyonu Başlat</button>
+    </div>
+
+    <main class="main-content">
+        <div class="summary-cards">
+            <div class="summary-card total">
+                <h3>📈 Toplam Nüfus</h3>
+                <div class="value" id="totalPop">679.803</div>
+                <div class="change positive" id="totalChange">+103% (2000'den)</div>
+            </div>
+            <div class="summary-card atakum">
+                <h3>🟡 Atakum</h3>
+                <div class="value" id="atakumPop">253.437</div>
+                <div class="change positive" id="atakumChange">+868.5% büyüme</div>
+            </div>
+            <div class="summary-card ilkadim">
+                <h3>🔵 İlkadım</h3>
+                <div class="value" id="ilkadimPop">325.775</div>
+                <div class="change positive" id="ilkadimChange">+27.2% büyüme</div>
+            </div>
+            <div class="summary-card canik">
+                <h3>🟢 Canik</h3>
+                <div class="value" id="canikPop">100.591</div>
+                <div class="change positive" id="canikChange">+91.5% büyüme</div>
+            </div>
+        </div>
+
+        <div class="charts-grid">
+            <div class="chart-card full-width">
+                <h3>📈 Nüfus Değişim Trendi (2000-2049)</h3>
+                <div class="subtitle">TÜİK verileri (2000-2024) ve Polinom Regresyon Projeksiyonu (2025-2049)</div>
+                <div class="chart-container tall">
+                    <canvas id="trendChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-card">
+                <h3>🥧 İlçe Nüfus Dağılımı</h3>
+                <div class="subtitle" id="pieSubtitle">2024 yılı verileri</div>
+                <div class="chart-container">
+                    <canvas id="pieChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-card">
+                <h3>📊 Büyüme Oranları Karşılaştırması</h3>
+                <div class="subtitle">2000 yılına göre yüzdelik değişim</div>
+                <div class="chart-container">
+                    <canvas id="growthChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-card">
+                <h3>🏘️ Nüfus Yoğunluğu (kişi/km²)</h3>
+                <div class="subtitle" id="densitySubtitle">2024 yılı verileri</div>
+                <div class="chart-container">
+                    <canvas id="densityChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-card">
+                <h3>📉 Yıllık Nüfus Artış Hızı</h3>
+                <div class="subtitle">Dönemsel ortalama artış oranları</div>
+                <div class="chart-container">
+                    <canvas id="rateChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="analysis-section">
+            <h2>🏠 Yerleşme Tercihi Faktörleri (Anket Sonuçları, N=162)</h2>
+            <div class="charts-grid" style="margin-bottom: 1rem;">
+                <div class="chart-card">
+                    <h3>Faktör Önem Sıralaması</h3>
+                    <div class="subtitle">5 üzerinden ortalama puanlar</div>
+                    <div class="chart-container tall">
+                        <canvas id="factorsChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3>📋 Detaylı Sıralama</h3>
+                    <div class="subtitle">Nüfus yönelimini belirleyen faktörler</div>
+                    <div class="factors-list" id="factorsList"></div>
+                    <div style="margin-top: 1rem; padding: 0.8rem; background: var(--bg-card); border-radius: 6px;">
+                        <p style="font-size: 0.8rem; color: var(--text-secondary);">
+                            <strong style="color: var(--atakum);">Önemli Bulgu:</strong> Geleneksel "aile/akraba yakınlığı" faktörü (2.8/5) son sırada. 
+                            Bu, Tekeli'nin (2011) geleneksel bağların zayıfladığı tezini destekliyor.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="analysis-section">
+            <h2>🚀 Atakum Neden Bu Kadar Hızlı Büyüyor?</h2>
+            <div class="analysis-grid">
+                <div class="analysis-item">
+                    <h4>🌊 Deniz Manzarası</h4>
+                    <div class="highlight" style="color: var(--atakum);">4.3/5</div>
+                    <p>En önemli tercih faktörü. Atakum'un kıyı şeridi bu talebi karşılıyor.</p>
+                </div>
+                <div class="analysis-item">
+                    <h4>🛡️ Güvenlik</h4>
+                    <div class="highlight" style="color: var(--ilkadim);">4.2/5</div>
+                    <p>Yeni yapılaşma, site yaşamı ve modern altyapı güvenlik algısını artırıyor.</p>
+                </div>
+                <div class="analysis-item">
+                    <h4>🏗️ Yeni Konut Stoku</h4>
+                    <div class="highlight" style="color: var(--canik);">%68</div>
+                    <p>Atakum'daki konutların büyük çoğunluğu 2010 sonrası inşa edilmiş.</p>
+                </div>
+                <div class="analysis-item">
+                    <h4>🛒 Alışveriş İmkanları</h4>
+                    <div class="highlight" style="color: var(--atakum);">4.1/5</div>
+                    <p>AVM'ler, marketler ve ticaret merkezlerinin yoğunlaşması.</p>
+                </div>
+                <div class="analysis-item">
+                    <h4>💰 Konut Fiyatları</h4>
+                    <div class="highlight" style="color: var(--ilkadim);">3.9/5</div>
+                    <p>İlkadım merkezine göre daha uygun fiyatlı yeni projeler.</p>
+                </div>
+                <div class="analysis-item">
+                    <h4>🏢 Atakent Örneği</h4>
+                    <div class="highlight" style="color: var(--canik);">29.066</div>
+                    <p>2020'de kurulan mahalle, 4 yılda bu nüfusa ulaştı.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="analysis-section">
+            <h2>👥 Anket Katılımcı Profili (Atakum Yoğunluklu)</h2>
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Demografik Dağılım</h3>
+                    <div class="chart-container">
+                        <canvas id="demographicChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3>📋 Profil Özeti</h3>
+                    <div class="analysis-grid" style="grid-template-columns: 1fr 1fr;">
+                        <div class="analysis-item">
+                            <h4>Cinsiyet</h4>
+                            <div class="highlight" style="color: var(--accent);">%70.4</div>
+                            <p>Kadın katılımcı oranı</p>
+                        </div>
+                        <div class="analysis-item">
+                            <h4>Yaş Grubu</h4>
+                            <div class="highlight" style="color: var(--atakum);">36-45</div>
+                            <p>En yoğun yaş aralığı (%48.8)</p>
+                        </div>
+                        <div class="analysis-item">
+                            <h4>Eğitim</h4>
+                            <div class="highlight" style="color: var(--ilkadim);">%69.1</div>
+                            <p>Üniversite mezunu</p>
+                        </div>
+                        <div class="analysis-item">
+                            <h4>Gelir</h4>
+                            <div class="highlight" style="color: var(--canik);">90K+</div>
+                            <p>Yüksek gelir grubu (%49.4)</p>
+                        </div>
+                    </div>
+                    <div style="margin-top: 1rem; padding: 0.8rem; background: var(--bg-card); border-radius: 6px;">
+                        <p style="font-size: 0.8rem; color: var(--text-secondary);">
+                            <strong style="color: var(--ilkadim);">Sonuç:</strong> Atakum'a taşınanlar ağırlıklı olarak 
+                            yüksek eğitimli, yüksek gelirli, orta yaş grubu bireyler. Bu sosyo-ekonomik ayrışma 
+                            (segregasyon) riski oluşturuyor.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="analysis-section">
+            <h2>🔮 2049 Projeksiyonu: Kent Merkezi Kayması</h2>
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Merkez Kayması Simülasyonu</h3>
+                    <div class="subtitle">2024 → 2049 dönüşümü</div>
+                    <div class="chart-container tall">
+                        <canvas id="projectionChart"></canvas>
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <h3>📊 Projeksiyon Detayları</h3>
+                    <table class="projection-table">
+                        <thead>
+                            <tr>
+                                <th>İlçe</th>
+                                <th>2024</th>
+                                <th>2049</th>
+                                <th>Değişim</th>
+                                <th>Pay</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td style="color: var(--atakum); font-weight: 600;">Atakum</td>
+                                <td>253.437</td>
+                                <td>607.845</td>
+                                <td style="color: #22c55e;">+354.408</td>
+                                <td><strong>%62.1</strong></td>
+                            </tr>
+                            <tr>
+                                <td style="color: var(--ilkadim); font-weight: 600;">İlkadım</td>
+                                <td>325.775</td>
+                                <td>244.143</td>
+                                <td style="color: #ef4444;">-81.632</td>
+                                <td>%25.0</td>
+                            </tr>
+                            <tr>
+                                <td style="color: var(--canik); font-weight: 600;">Canik</td>
+                                <td>100.591</td>
+                                <td>126.440</td>
+                                <td style="color: #22c55e;">+25.849</td>
+                                <td>%12.9</td>
+                            </tr>
+                            <tr style="background: var(--bg-card); font-weight: 600;">
+                                <td>TOPLAM</td>
+                                <td>679.803</td>
+                                <td>978.428</td>
+                                <td style="color: #22c55e;">+298.625</td>
+                                <td>%100</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div style="margin-top: 1rem;">
+                        <div class="insight-card">
+                            <h4>⚠️ Kritik Bulgu</h4>
+                            <p>2049'da Atakum, bölge nüfusunun %62.1'ini barındırarak yeni kent merkezi olacak. 
+                            İlkadım ise %25 nüfus kaybederek ikincil konuma düşecek.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="analysis-section">
+            <h2>📋 Politika Önerileri</h2>
+            <div class="insights-grid">
+                <div class="insight-card" style="border-left-color: var(--atakum);">
+                    <h4>🏗️ Atakum: Projeksiyon Tabanlı Altyapı</h4>
+                    <p>607.845 nüfus için su, kanalizasyon, enerji ve ulaşım altyapısı ŞİMDİDEN planlanmalı. 
+                    "Önce konut, sonra altyapı" hatası tekrarlanmamalı.</p>
+                </div>
+                <div class="insight-card" style="border-left-color: var(--ilkadim);">
+                    <h4>🏛️ İlkadım: Tarih Odaklı Canlandırma</h4>
+                    <p>Nüfus azalması fırsata çevrilmeli. Tarihi merkez kimliği korunarak kentsel dönüşüm, 
+                    kültür ve turizm odaklı strateji uygulanmalı.</p>
+                </div>
+                <div class="insight-card" style="border-left-color: var(--canik);">
+                    <h4>🌊 Kıyı Yönetimi</h4>
+                    <p>Deniz manzarası (4.3/5) en önemli tercih. Kıyı şeridinde kamusal erişim öncelikli 
+                    tutulmalı, "beton duvar" etkisi önlenmeli.</p>
+                </div>
+                <div class="insight-card" style="border-left-color: var(--accent);">
+                    <h4>🏠 Sosyal Konut Politikası</h4>
+                    <p>Yüksek gelir grubunun (%49.4) Atakum'da yoğunlaşması segregasyon riski yaratıyor. 
+                    Karma gelir gruplu projeler teşvik edilmeli.</p>
+                </div>
+            </div>
+        </div>
+        
+    </main>
+
+    <footer class="footer">
+        <p>
+            📚 Veri Kaynağı: TÜİK ADNKS (2000-2024) • Saha Anketi (N=162, Kasım-Aralık 2024)<br>
+            🎓 TÜBİTAK 2204-A: "Samsun'da Nüfus ve Yerleşim Alanlarının 50 Yıllık Dönüşümü"<br>
+            📊 Model: Polinom Regresyon (2. derece), R²=0.98
+        </p>
+    </footer>
+
+    <script>
+        // ============================================
+        // VERİLER
+        // ============================================
+        
+        const populationData = {
+            2000: { atakum: 26169, ilkadim: 261179, canik: 47465, total: 334813 },
+            2007: { atakum: 74609, ilkadim: 289893, canik: 76456, total: 440958 },
+            2010: { atakum: 101853, ilkadim: 297380, canik: 84750, total: 483983 },
+            2015: { atakum: 154748, ilkadim: 316430, canik: 95290, total: 566468 },
+            2020: { atakum: 220815, ilkadim: 329567, canik: 98700, total: 649082 },
+            2024: { atakum: 253437, ilkadim: 325775, canik: 100591, total: 679803 },
+            2030: { atakum: 340000, ilkadim: 310000, canik: 105000, total: 755000 },
+            2035: { atakum: 420000, ilkadim: 295000, canik: 108000, total: 823000 },
+            2040: { atakum: 510000, ilkadim: 275000, canik: 110000, total: 895000 },
+            2045: { atakum: 560000, ilkadim: 258000, canik: 112000, total: 930000 },
+            2049: { atakum: 607845, ilkadim: 244143, canik: 126440, total: 978428 }
+        };
+
+        const districtAreas = { atakum: 397, ilkadim: 312, canik: 256 };
+
+        const settlementFactors = [
+            { name: "Deniz manzarası / Kıyıya yakınlık", score: 4.3 },
+            { name: "Güvenlik", score: 4.2 },
+            { name: "Alışveriş olanakları", score: 4.1 },
+            { name: "Konut fiyatları", score: 3.9 },
+            { name: "İşe/Okula yakınlık", score: 3.8 },
+            { name: "Sağlık hizmetleri", score: 3.7 },
+            { name: "Eğitim kurumları", score: 3.6 },
+            { name: "Sessizlik/Sakinlik", score: 3.5 },
+            { name: "Yeşil alan", score: 3.4 },
+            { name: "Ulaşım kolaylığı", score: 3.2 },
+            { name: "Aile/Akraba yakınlığı", score: 2.8 }
+        ];
+
+        // ============================================
+        // YARDIMCI FONKSİYONLAR
+        // ============================================
+
+        function formatNumber(n) {
+            return n.toLocaleString('tr-TR');
+        }
+
+        function interpolateData(year) {
+            const years = Object.keys(populationData).map(Number).sort((a, b) => a - b);
+            if (populationData[year]) return populationData[year];
+
+            let lower = years[0], upper = years[years.length - 1];
+            for (let i = 0; i < years.length - 1; i++) {
+                if (years[i] <= year && years[i + 1] >= year) {
+                    lower = years[i];
+                    upper = years[i + 1];
+                    break;
+                }
+            }
+
+            const ratio = (year - lower) / (upper - lower);
+            const l = populationData[lower], u = populationData[upper];
+            return {
+                atakum: Math.round(l.atakum + (u.atakum - l.atakum) * ratio),
+                ilkadim: Math.round(l.ilkadim + (u.ilkadim - l.ilkadim) * ratio),
+                canik: Math.round(l.canik + (u.canik - l.canik) * ratio),
+                total: Math.round(l.total + (u.total - l.total) * ratio)
+            };
+        }
+
+        // ============================================
+        // GRAFİKLER
+        // ============================================
+
+        // Chart.js varsayılan ayarları
+        Chart.defaults.color = '#94a3b8';
+        Chart.defaults.borderColor = '#475569';
+
+        // 1. TREND GRAFİĞİ
+        const trendCtx = document.getElementById('trendChart').getContext('2d');
+        const years = Object.keys(populationData).map(Number);
+        
+        const trendChart = new Chart(trendCtx, {
+            type: 'line',
+            data: {
+                labels: years,
+                datasets: [
+                    {
+                        label: 'Atakum',
+                        data: years.map(y => populationData[y].atakum),
+                        borderColor: '#f59e0b',
+                        backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 3
+                    },
+                    {
+                        label: 'İlkadım',
+                        data: years.map(y => populationData[y].ilkadim),
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 3
+                    },
+                    {
+                        label: 'Canik',
+                        data: years.map(y => populationData[y].canik),
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        fill: true,
+                        tension: 0.4,
+                        borderWidth: 3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { intersect: false, mode: 'index' },
+                plugins: {
+                    legend: { position: 'top' },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => `${ctx.dataset.label}: ${formatNumber(ctx.raw)}`
+                        }
+                    },
+                    annotation: {
+                        annotations: {
+                            line1: {
+                                type: 'line',
+                                xMin: 2024,
+                                xMax: 2024,
+                                borderColor: '#8b5cf6',
+                                borderWidth: 2,
+                                borderDash: [5, 5],
+                                label: {
+                                    display: true,
+                                    content: 'Projeksiyon Başlangıcı',
+                                    position: 'start'
+                                }
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { callback: v => formatNumber(v) }
+                    }
+                }
+            }
+        });
+
+        // 2. PASTA GRAFİĞİ
+        const pieCtx = document.getElementById('pieChart').getContext('2d');
+        let pieChart = new Chart(pieCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Atakum', 'İlkadım', 'Canik'],
+                datasets: [{
+                    data: [253437, 325775, 100591],
+                    backgroundColor: ['#f59e0b', '#3b82f6', '#10b981'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom' },
+                    tooltip: {
+                        callbacks: {
+                            label: ctx => {
+                                const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                                const pct = ((ctx.raw / total) * 100).toFixed(1);
+                                return `${ctx.label}: ${formatNumber(ctx.raw)} (%${pct})`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        // 3. BÜYÜME ORANI GRAFİĞİ
+        const growthCtx = document.getElementById('growthChart').getContext('2d');
+        let growthChart = new Chart(growthCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Atakum', 'İlkadım', 'Canik'],
+                datasets: [{
+                    label: 'Büyüme Oranı (%)',
+                    data: [868.5, 27.2, 91.5],
+                    backgroundColor: ['#f59e0b', '#3b82f6', '#10b981'],
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: { label: ctx => `%${ctx.raw} büyüme` }
+                    }
+                },
+                scales: {
+                    y: { beginAtZero: true, ticks: { callback: v => `%${v}` } }
+                }
+            }
+        });
+
+        // 4. YOĞUNLUK GRAFİĞİ
+        const densityCtx = document.getElementById('densityChart').getContext('2d');
+        let densityChart = new Chart(densityCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Atakum', 'İlkadım', 'Canik'],
+                datasets: [{
+                    label: 'Nüfus Yoğunluğu',
+                    data: [
+                        Math.round(253437 / 397),
+                        Math.round(325775 / 312),
+                        Math.round(100591 / 256)
+                    ],
+                    backgroundColor: ['rgba(245,158,11,0.7)', 'rgba(59,130,246,0.7)', 'rgba(16,185,129,0.7)'],
+                    borderColor: ['#f59e0b', '#3b82f6', '#10b981'],
+                    borderWidth: 2,
+                    borderRadius: 6
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: 'y',
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: { label: ctx => `${ctx.raw} kişi/km²` }
+                    }
+                },
+                scales: {
+                    x: { beginAtZero: true }
+                }
+            }
+        });
+
+        // 5. ARTIŞ HIZI GRAFİĞİ
+        const rateCtx = document.getElementById('rateChart').getContext('2d');
+        const rateChart = new Chart(rateCtx, {
+            type: 'line',
+            data: {
+                labels: ['2000-07', '2007-10', '2010-15', '2015-20', '2020-24'],
+                datasets: [
+                    {
+                        label: 'Atakum',
+                        data: [
+                            ((74609 - 26169) / 26169 / 7 * 100).toFixed(1),
+                            ((101853 - 74609) / 74609 / 3 * 100).toFixed(1),
+                            ((154748 - 101853) / 101853 / 5 * 100).toFixed(1),
+                            ((220815 - 154748) / 154748 / 5 * 100).toFixed(1),
+                            ((253437 - 220815) / 220815 / 4 * 100).toFixed(1)
+                        ],
+                        borderColor: '#f59e0b',
+                        backgroundColor: 'rgba(245,158,11,0.2)',
+                        fill: true,
+                        tension: 0.4
+                    },
+                    {
+                        label: 'İlkadım',
+                        data: [
+                            ((289893 - 261179) / 261179 / 7 * 100).toFixed(1),
+                            ((297380 - 289893) / 289893 / 3 * 100).toFixed(1),
+                            ((316430 - 297380) / 297380 / 5 * 100).toFixed(1),
+                            ((329567 - 316430) / 316430 / 5 * 100).toFixed(1),
+                            ((325775 - 329567) / 329567 / 4 * 100).toFixed(1)
+                        ],
+                        borderColor: '#3b82f6',
+                        backgroundColor: 'rgba(59,130,246,0.2)',
+                        fill: true,
+                        tension: 0.4
+                    },
+                    {
+                        label: 'Canik',
+                        data: [
+                            ((76456 - 47465) / 47465 / 7 * 100).toFixed(1),
+                            ((84750 - 76456) / 76456 / 3 * 100).toFixed(1),
+                            ((95290 - 84750) / 84750 / 5 * 100).toFixed(1),
+                            ((98700 - 95290) / 95290 / 5 * 100).toFixed(1),
+                            ((100591 - 98700) / 98700 / 4 * 100).toFixed(1)
+                        ],
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16,185,129,0.2)',
+                        fill: true,
+                        tension: 0.4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top' },
+                    tooltip: {
+                        callbacks: { label: ctx => `${ctx.dataset.label}: %${ctx.raw}/yıl` }
+                    }
+                },
+                scales: {
+                    y: { ticks: { callback: v => `%${v}` } }
+                }
+            }
+        });
+
+        // 6. FAKTÖRLER GRAFİĞİ
+        const factorsCtx = document.getElementById('factorsChart').getContext('2d');
+        const factorsChart = new Chart(factorsCtx, {
+            type: 'bar',
+            data: {
+                labels: settlementFactors.map(f => f.name),
+                datasets: [{
+                    label: 'Puan',
+                    data: settlementFactors.map(f => f.score),
+                    backgroundColor: settlementFactors.map((f, i) => 
+                        i < 3 ? 'rgba(245,158,11,0.8)' : 
+                        i < 6 ? 'rgba(59,130,246,0.6)' : 
+                        'rgba(100,116,139,0.5)'
+                    ),
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: 'y',
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: { min: 0, max: 5, ticks: { stepSize: 1 } }
+                }
+            }
+        });
+
+        // Faktör listesi
+        const factorsList = document.getElementById('factorsList');
+        settlementFactors.forEach((f, i) => {
+            factorsList.innerHTML += `
+                <div class="factor-item">
+                    <div class="factor-rank">${i + 1}</div>
+                    <div class="factor-name">${f.name}</div>
+                    <div class="factor-score">${f.score}</div>
+                    <div class="factor-bar">
+                        <div class="factor-bar-fill" style="width: ${(f.score / 5) * 100}%"></div>
+                    </div>
+                </div>
+            `;
+        });
+
+        // 7. DEMOGRAFİK GRAFİK
+        const demoCtx = document.getElementById('demographicChart').getContext('2d');
+        const demoChart = new Chart(demoCtx, {
+            type: 'polarArea',
+            data: {
+                labels: ['Kadın (%70.4)', 'Üniversite (%69.1)', 'Gelir 90K+ (%49.4)', 'Yaş 36-45 (%48.8)', 'İkamet 6-10 yıl (%32.1)'],
+                datasets: [{
+                    data: [70.4, 69.1, 49.4, 48.8, 32.1],
+                    backgroundColor: [
+                        'rgba(139, 92, 246, 0.7)',
+                        'rgba(245, 158, 11, 0.7)',
+                        'rgba(16, 185, 129, 0.7)',
+                        'rgba(59, 130, 246, 0.7)',
+                        'rgba(236, 72, 153, 0.7)'
+                    ]
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'right', labels: { font: { size: 10 } } }
+                }
+            }
+        });
+
+        // 8. PROJEKSİYON GRAFİĞİ
+        const projCtx = document.getElementById('projectionChart').getContext('2d');
+        const projChart = new Chart(projCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Atakum', 'İlkadım', 'Canik'],
+                datasets: [
+                    {
+                        label: '2024',
+                        data: [253437, 325775, 100591],
+                        backgroundColor: 'rgba(148, 163, 184, 0.5)',
+                        borderColor: '#94a3b8',
+                        borderWidth: 1
+                    },
+                    {
+                        label: '2049 (Projeksiyon)',
+                        data: [607845, 244143, 126440],
+                        backgroundColor: ['rgba(245,158,11,0.8)', 'rgba(59,130,246,0.8)', 'rgba(16,185,129,0.8)'],
+                        borderColor: ['#f59e0b', '#3b82f6', '#10b981'],
+                        borderWidth: 2
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'top' },
+                    tooltip: {
+                        callbacks: { label: ctx => `${ctx.dataset.label}: ${formatNumber(ctx.raw)}` }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { callback: v => formatNumber(v) }
+                    }
+                }
+            }
+        });
+
+        // ============================================
+        // SİMÜLASYON KONTROL
+        // ============================================
+
+        const yearSlider = document.getElementById('yearSlider');
+        const yearDisplay = document.getElementById('yearDisplay');
+        const playBtn = document.getElementById('playBtn');
+        let isPlaying = false;
+        let playInterval = null;
+
+        function updateUI(year) {
+            const data = interpolateData(year);
+            const base = populationData[2000];
+
+            // Yıl gösterimi
+            yearDisplay.textContent = year;
+
+            // Özet kartlar
+            document.getElementById('totalPop').textContent = formatNumber(data.total);
+            document.getElementById('atakumPop').textContent = formatNumber(data.atakum);
+            document.getElementById('ilkadimPop').textContent = formatNumber(data.ilkadim);
+            document.getElementById('canikPop').textContent = formatNumber(data.canik);
+
+            // Değişim oranları
+            const totalChange = ((data.total - base.total) / base.total * 100).toFixed(1);
+            const atakumChange = ((data.atakum - base.atakum) / base.atakum * 100).toFixed(1);
+            const ilkadimChange = ((data.ilkadim - base.ilkadim) / base.ilkadim * 100).toFixed(1);
+            const canikChange = ((data.canik - base.canik) / base.canik * 100).toFixed(1);
+
+            document.getElementById('totalChange').textContent = `+${totalChange}% (2000'den)`;
+            document.getElementById('atakumChange').textContent = `+${atakumChange}% büyüme`;
+            document.getElementById('ilkadimChange').textContent = `${ilkadimChange > 0 ? '+' : ''}${ilkadimChange}% büyüme`;
+            document.getElementById('canikChange').textContent = `+${canikChange}% büyüme`;
+
+            // Pasta grafiği güncelle
+            pieChart.data.datasets[0].data = [data.atakum, data.ilkadim, data.canik];
+            pieChart.update('none');
+            document.getElementById('pieSubtitle').textContent = `${year} yılı verileri`;
+
+            // Büyüme grafiği güncelle
+            growthChart.data.datasets[0].data = [
+                parseFloat(atakumChange),
+                parseFloat(ilkadimChange),
+                parseFloat(canikChange)
+            ];
+            growthChart.update('none');
+
+            // Yoğunluk grafiği güncelle
+            densityChart.data.datasets[0].data = [
+                Math.round(data.atakum / districtAreas.atakum),
+                Math.round(data.ilkadim / districtAreas.ilkadim),
+                Math.round(data.canik / districtAreas.canik)
+            ];
+            densityChart.update('none');
+            document.getElementById('densitySubtitle').textContent = `${year} yılı verileri`;
+        }
+
+        yearSlider.addEventListener('input', () => {
+            updateUI(parseInt(yearSlider.value));
+        });
+
+        playBtn.addEventListener('click', () => {
+            if (isPlaying) {
+                clearInterval(playInterval);
+                playBtn.textContent = '▶ Simülasyonu Başlat';
+                isPlaying = false;
+            } else {
+                if (parseInt(yearSlider.value) >= 2049) yearSlider.value = 2000;
+                playBtn.textContent = '⏸ Durdur';
+                isPlaying = true;
+                playInterval = setInterval(() => {
+                    let y = parseInt(yearSlider.value);
+                    if (y < 2049) {
+                        yearSlider.value = ++y;
+                        updateUI(y);
+                    } else {
+                        clearInterval(playInterval);
+                        playBtn.textContent = '▶ Simülasyonu Başlat';
+                        isPlaying = false;
+                    }
+                }, 150);
+            }
+        });
+
+        // Başlangıç
+        updateUI(2024);
+    </script>
+</body>
+</html>
